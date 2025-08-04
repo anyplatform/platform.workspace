@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
+coverage/
+.nyc_output/
+.vscode/
+.idea/
+*.tsbuildinfo
+storybook-static/
+
+# MCP configuration with secrets
+.mcp.json
+files_to_deploy/all/.mcp.json

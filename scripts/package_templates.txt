@@ -1,0 +1,646 @@
+# AnyPlatform Package Templates
+# These Handlebars templates generate uniform package structure
+
+## File: package.json.hbs
+```json
+{
+  "name": "{{npmScope}}/{{name}}",
+  "version": "1.0.0", 
+  "description": "{{description}}",
+  "main": "package/entrypoint.js",
+  "types": "package/entrypoint.d.ts",
+  "files": ["package"],
+  "scripts": {
+    "build": "tsc && npm run copy-assets",
+    "copy-assets": "cp -r package/templates dist/ 2>/dev/null || true",
+    "test": "jest",
+    "test:watch": "jest --watch", 
+    "dev": "tsc --watch",
+    "lint": "eslint package/**/*.ts",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"{{#if (eq type 'orchestrator')}},
+    "anyplatform": "node package/cli/index.js"{{/if}}
+  },
+  "dependencies": {
+    {{#each dependencies}}
+    "{{@key}}": "{{this}}"{{#unless @last}},{{/unless}}
+    {{/each}}
+  },
+  "devDependencies": {
+    {{#each devDependencies}}
+    "{{@key}}": "{{this}}"{{#unless @last}},{{/unless}}
+    {{/each}}
+  },
+  {{#if (eq type 'orchestrator')}}
+  "bin": {
+    "{{name}}": "./package/cli/index.js"
+  },
+  {{/if}}
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/{{githubOrg}}/{{name}}.git"
+  },
+  "keywords": ["anyplatform", "{{type}}"],
+  "author": "AnyPlatform Team",
+  "license": "MIT"
+}
+```
+
+## File: anyplatform.yaml.hbs
+```yaml
+# AnyPlatform Package Contract
+anyplatform:
+  package:
+    name: "{{name}}"
+    version: "1.0.0"
+    description: "{{description}}"
+    type: "{{type}}"
+    scope: "{{npmScope}}"
+  
+  targets:
+    - web{{#if hasComponents}}
+    - ios
+    - android{{/if}}
+    
+  api:
+    requests:
+      {{#if hasComponents}}
+      generate:
+        description: "Generate code from YAML configuration"
+        method: "function"
+        signature: "generate(config: GenerateConfig): Promise<GeneratedOutput>"
+        input_schema:
+          type: object
+          required: ["type", "config"]
+          properties:
+            type:
+              type: string
+              description: "Component type to generate"
+            library:
+              type: string
+              description: "Implementation library"
+              default: "default"
+            config:
+              type: object
+              additionalProperties: true
+        output_schema:
+          type: object
+          required: ["success", "files"]
+          properties:
+            success:
+              type: boolean
+            files:
+              type: array
+              items:
+                type: object
+                properties:
+                  path:
+                    type: string
+                  content:
+                    type: string
+                  type:
+                    type: string
+            dependencies:
+              type: array
+              items:
+                type: string
+      
+      validate:
+        description: "Validate configuration"
+        method: "function"
+        signature: "validate(config: any): Promise<ValidationResult>"
+        
+      get_schema:
+        description: "Get schema for component type"
+        method: "function"
+        signature: "getSchema(type: string): Promise<JSONSchema>"
+      {{else}}
+      {{#if (eq type 'orchestrator')}}
+      init:
+        description: "Initialize new project"
+        method: "function"
+        signature: "init(options: InitOptions): Promise<void>"
+      
+      generate:
+        description: "Generate client or server"
+        method: "function"
+        signature: "generate(target: string): Promise<void>"
+      {{else}}
+      info:
+        description: "Get package information"
+        method: "function"
+        signature: "getInfo(): PackageInfo"
+      {{/if}}
+      {{/if}}
+  
+  {{#if hasComponents}}
+  components:
+    example:
+      description: "Example component for {{type}}"
+      category: "{{#if (eq type 'client-component')}}singles{{else}}api{{/if}}"
+      libraries:
+        default:
+          variants: ["simple", "advanced"]
+  {{/if}}
+  
+  capabilities:
+    {{#each capabilities}}
+    - "{{this}}"
+    {{/each}}
+  
+  quality:
+    test_coverage:
+      minimum: 80
+    build_time:
+      maximum: "30s"
+    generated_code:
+      linting: true
+      typescript: true{{#if (eq type 'client-component')}}
+      accessibility: "wcag-aa"{{/if}}
+
+  {{#if hasComponents}}
+  examples:
+    basic:
+      description: "Basic {{type}} generation"
+      request:
+        type: "example"
+        config:
+          title: "Example Component"
+      expected_files:
+        - "{{#if (eq type 'client-component')}}components/Example.tsx{{else}}routes/example.ts{{/if}}"
+  {{/if}}
+
+meta:
+  created: "{{timestamp}}"
+  updated: "{{timestamp}}"
+  maintainers:
+    - "anyplatform-team"
+  documentation: "https://github.com/{{githubOrg}}/{{name}}/blob/main/README.md"
+  support: "https://github.com/{{githubOrg}}/{{name}}/issues"
+```
+
+## File: entrypoint.ts.hbs
+```typescript
+// AnyPlatform {{type}} Package - Standard Entrypoint
+{{#if (eq type 'orchestrator')}}
+export * from './cli';
+export * from './generators';
+export * from './core';
+
+// CLI exports
+export { initProject } from './cli';
+export { generateClient, generateServer } from './generators';
+{{else if hasComponents}}
+export * from './generators';
+export * from './types';
+
+// Standard component package exports
+export { generate } from './generators';
+export { validate } from './generators';
+export { getSchema } from './generators';
+{{else if (eq type 'tooling')}}
+export * from './utils';
+export * from './types';
+
+// Tooling exports
+export { createPackage } from './utils';
+export { validateEcosystem } from './utils';
+{{else}}
+export * from './types';
+
+// Example package exports
+export { getExamples } from './examples';
+{{/if}}
+
+// Standard exports for all packages
+export const packageInfo = {
+  name: "{{name}}",
+  version: "1.0.0",
+  type: "{{type}}",
+  scope: "{{npmScope}}"
+};
+
+// Contract validation
+export function validateContract(): boolean {
+  return true; // TODO: Implement contract validation
+}
+```
+
+## File: README.md.hbs
+```markdown
+# {{npmScope}}/{{name}}
+
+{{description}}
+
+## 📦 Package Type: {{type}}
+
+This package follows the AnyPlatform uniform structure standard.
+
+{{#if hasStorybook}}
+## 🎨 Storybook
+
+This package includes Storybook for {{#if hasServer}}server API testing{{else}}component development{{/if}}:
+
+```bash
+npm run storybook
+```
+
+{{#if hasServer}}
+The Storybook includes a Fastify server testing interface that allows you to:
+- Start/stop server instances
+- Test API endpoints interactively  
+- View request/response data
+- Debug server behavior
+{{/if}}
+{{/if}}
+
+## 🚀 Installation
+
+```bash
+npm install {{npmScope}}/{{name}}
+```
+
+## 📖 Usage
+
+```typescript
+import { packageInfo{{#if hasComponents}}, generate{{/if}} } from '{{npmScope}}/{{name}}';
+
+console.log(packageInfo);
+
+{{#if hasComponents}}
+// Generate component
+const result = await generate({
+  type: 'example',
+  config: { title: 'My Component' }
+});
+{{/if}}
+```
+
+## 🏗️ Structure
+
+This package follows the **uniform AnyPlatform structure**:
+
+- `package/` - Published package code
+  - `entrypoint.ts` - **Standard entrypoint** (same across all packages)
+  {{#if hasComponents}}
+  - `generators/` - Code generators
+  - `templates/` - Handlebars templates
+  {{/if}}
+  {{#if (eq type 'orchestrator')}}
+  - `cli/` - CLI commands
+  - `core/` - Core functionality
+  {{/if}}
+  - `types/` - TypeScript definitions
+- `tests/` - **Identical test structure**
+  - `unit/` - Unit tests
+  - `integration/` - Integration tests  
+  - `fixtures/` - Test data
+- `storybook/` - **Universal Storybook** {{#if hasServer}}(includes server testing!){{/if}}
+  - `stories/` - Component stories
+  - `.storybook/` - Storybook configuration
+- `docs/` - **Standard documentation**
+  - `api.md` - API reference
+  - `examples/` - Usage examples
+
+## 📋 Contract
+
+See `anyplatform.yaml` for the complete package contract and API specification.
+
+{{#if hasComponents}}
+## 🧩 Components
+
+This package can generate:
+
+- **Example Component**: Basic {{type}} example
+  {{#if (eq type 'client-component')}}
+  - Libraries: ShadcN, default
+  - Variants: simple, advanced
+  {{else}}
+  - Endpoints: REST API routes
+  - Middleware: Request validation
+  {{/if}}
+
+See the contract for complete component specifications.
+{{/if}}
+
+## 🧪 Development
+
+```bash
+npm install
+npm run dev          # Watch mode
+npm test             # Run tests
+npm run storybook    # View stories{{#if hasServer}} (starts test server){{/if}}
+npm run build        # Build package
+npm run lint         # Code quality
+```
+
+## 📚 Documentation
+
+- [Package Contract](anyplatform.yaml) - Complete API specification
+- [API Documentation](docs/api.md) - Detailed API reference
+- [Examples](docs/examples/) - Usage examples and patterns
+
+## 🎯 Quality Standards
+
+This package maintains AnyPlatform quality standards:
+- ✅ **80%+ test coverage**
+- ✅ **TypeScript strict mode**
+- ✅ **ESLint compliance**
+- ✅ **Uniform structure**
+- ✅ **Contract compliance**
+{{#if (eq type 'client-component')}}
+- ✅ **WCAG AA accessibility**
+{{/if}}
+
+---
+
+**Part of the AnyPlatform ecosystem - uniform structure, consistent experience.**
+
+Every AnyPlatform package looks identical and follows the same patterns. This makes the entire ecosystem predictable and maintainable.
+```
+
+## File: storybook-main.js.hbs
+```javascript
+module.exports = {
+  stories: ['../stories/**/*.stories.@(js|jsx|ts|tsx)'],
+  addons: [
+    '@storybook/addon-essentials',
+    '@storybook/addon-docs',
+    '@storybook/addon-controls',
+    '@storybook/addon-viewport'
+  ],
+  framework: {
+    name: '@storybook/html-vite',
+    options: {}
+  },
+  features: {
+    buildStoriesJson: true
+  },
+  docs: {
+    autodocs: 'tag'
+  }
+};
+```
+
+## File: example.stories.ts.hbs
+```typescript
+{{#if (eq type 'client-component')}}
+export default {
+  title: '{{name}}/Components',
+  parameters: {
+    docs: {
+      description: {
+        component: 'Generated UI components for {{name}}'
+      }
+    }
+  }
+};
+
+export const ExampleComponent = () => {
+  return `
+    <div style="padding: 1rem; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 400px;">
+      <h3 style="margin: 0 0 0.5rem 0; color: #1a202c;">{{name}} Component</h3>
+      <p style="margin: 0 0 1rem 0; color: #4a5568;">
+        This is an example component generated by the {{name}} package.
+      </p>
+      <button style="
+        background: #3182ce; 
+        color: white; 
+        border: none; 
+        padding: 0.5rem 1rem; 
+        border-radius: 4px; 
+        cursor: pointer;
+      ">
+        Example Action
+      </button>
+    </div>
+  `;
+};
+
+export const WithVariant = () => {
+  return `
+    <div style="padding: 1rem; border: 2px solid #3182ce; border-radius: 8px; max-width: 400px;">
+      <h3 style="margin: 0 0 0.5rem 0; color: #2b6cb0;">Advanced Variant</h3>
+      <p style="margin: 0 0 1rem 0; color: #4a5568;">
+        This shows how variants work in the {{name}} package.
+      </p>
+      <div style="display: flex; gap: 0.5rem;">
+        <button style="background: #38a169; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer;">
+          Primary
+        </button>
+        <button style="background: #e2e8f0; color: #4a5568; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer;">
+          Secondary
+        </button>
+      </div>
+    </div>
+  `;
+};
+{{else if (eq type 'server-component')}}
+export default {
+  title: '{{name}}/Server Testing',
+  parameters: {
+    docs: {
+      description: {
+        component: 'Interactive server testing for {{name}}'
+      }
+    }
+  }
+};
+
+export const ServerStatus = () => {
+  return `
+    <div style="padding: 1rem; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px;">
+      <h3 style="margin: 0 0 1rem 0; color: #1a202c;">🚀 {{name}} Server</h3>
+      
+      <div style="margin-bottom: 1rem;">
+        <strong>Status:</strong> <span id="server-status" style="color: #e53e3e;">Stopped</span>
+      </div>
+      
+      <div style="margin-bottom: 1rem;">
+        <button onclick="startServer()" style="background: #38a169; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; margin-right: 0.5rem;">
+          Start Server
+        </button>
+        <button onclick="stopServer()" style="background: #e53e3e; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; margin-right: 0.5rem;">
+          Stop Server
+        </button>
+        <button onclick="testEndpoint()" style="background: #3182ce; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer;">
+          Test API
+        </button>
+      </div>
+      
+      <div>
+        <h4>API Response:</h4>
+        <pre id="api-response" style="background: #f7fafc; padding: 1rem; border-radius: 4px; border: 1px solid #e2e8f0; white-space: pre-wrap;">
+No response yet...
+        </pre>
+      </div>
+    </div>
+    
+    <script>
+      let serverRunning = false;
+      
+      function startServer() {
+        const status = document.getElementById('server-status');
+        status.textContent = 'Starting...';
+        status.style.color = '#d69e2e';
+        
+        // Simulate server startup
+        setTimeout(() => {
+          serverRunning = true;
+          status.textContent = 'Running on :3001';
+          status.style.color = '#38a169';
+        }, 1500);
+      }
+      
+      function stopServer() {
+        const status = document.getElementById('server-status');
+        serverRunning = false;
+        status.textContent = 'Stopped';
+        status.style.color = '#e53e3e';
+      }
+      
+      function testEndpoint() {
+        const response = document.getElementById('api-response');
+        
+        if (!serverRunning) {
+          response.textContent = 'Error: Server is not running. Please start the server first.';
+          return;
+        }
+        
+        response.textContent = 'Testing endpoint...';
+        
+        // Simulate API call
+        setTimeout(() => {
+          response.textContent = JSON.stringify({
+            status: 'success',
+            package: '{{name}}',
+            endpoint: '/api/test',
+            method: 'GET',
+            data: {
+              message: 'Hello from {{name}}!',
+              timestamp: new Date().toISOString(),
+              server: 'Fastify',
+              version: '1.0.0'
+            }
+          }, null, 2);
+        }, 800);
+      }
+    </script>
+  `;
+};
+
+export const EndpointTester = () => {
+  return `
+    <div style="padding: 1rem; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px;">
+      <h3 style="margin: 0 0 1rem 0;">🔧 Endpoint Tester</h3>
+      
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Method:</label>
+        <select id="method" style="padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 4px; width: 100px;">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>DELETE</option>
+        </select>
+      </div>
+      
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Endpoint:</label>
+        <input id="endpoint" type="text" value="/api/example" style="padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 4px; width: 300px;">
+      </div>
+      
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; margin-bottom: 0.5rem; font-weight: bold;">Request Body (JSON):</label>
+        <textarea id="body" style="padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 4px; width: 100%; height: 100px; font-family: monospace;" placeholder='{"key": "value"}'></textarea>
+      </div>
+      
+      <button onclick="sendRequest()" style="background: #3182ce; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; margin-bottom: 1rem;">
+        Send Request
+      </button>
+      
+      <div>
+        <h4>Response:</h4>
+        <pre id="test-response" style="background: #f7fafc; padding: 1rem; border-radius: 4px; border: 1px solid #e2e8f0; white-space: pre-wrap; min-height: 100px;">
+Ready to send request...
+        </pre>
+      </div>
+    </div>
+    
+    <script>
+      function sendRequest() {
+        const method = document.getElementById('method').value;
+        const endpoint = document.getElementById('endpoint').value;
+        const body = document.getElementById('body').value;
+        const response = document.getElementById('test-response');
+        
+        response.textContent = `Sending ${method} request to ${endpoint}...`;
+        
+        // Simulate API request
+        setTimeout(() => {
+          const mockResponse = {
+            status: 200,
+            method: method,
+            endpoint: endpoint,
+            headers: {
+              'content-type': 'application/json',
+              'x-powered-by': 'Fastify'
+            },
+            data: {
+              message: `${method} request to ${endpoint} successful`,
+              package: '{{name}}',
+              timestamp: new Date().toISOString(),
+              requestBody: body ? JSON.parse(body) : null
+            }
+          };
+          
+          response.textContent = JSON.stringify(mockResponse, null, 2);
+        }, 1000);
+      }
+    </script>
+  `;
+};
+{{else}}
+export default {
+  title: '{{name}}/Package Info',
+  parameters: {
+    docs: {
+      description: {
+        component: 'Package information and utilities for {{name}}'
+      }
+    }
+  }
+};
+
+export const PackageInfo = () => {
+  return `
+    <div style="padding: 1rem; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 500px;">
+      <h3 style="margin: 0 0 1rem 0; color: #1a202c;">📦 {{name}}</h3>
+      
+      <div style="margin-bottom: 0.5rem;">
+        <strong>Type:</strong> {{type}}
+      </div>
+      
+      <div style="margin-bottom: 0.5rem;">
+        <strong>Description:</strong> {{description}}
+      </div>
+      
+      <div style="margin-bottom: 0.5rem;">
+        <strong>Scope:</strong> {{npmScope}}
+      </div>
+      
+      <div style="margin-bottom: 1rem;">
+        <strong>Version:</strong> 1.0.0
+      </div>
+      
+      <div style="background: #f7fafc; padding: 0.5rem; border-radius: 4px; border-left: 4px solid #3182ce;">
+        <small>This package follows the AnyPlatform uniform structure standard.</small>
+      </div>
+    </div>
+  `;
+};
+{{/if}}
+```

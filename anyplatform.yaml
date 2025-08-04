@@ -1,0 +1,127 @@
+# AnyPlatform Workspace Contract
+anyplatform:
+  package:
+    name: "workspace"
+    version: "1.0.0"
+    description: "Development tools and ecosystem management for AnyPlatform"
+    type: "tooling"
+    scope: "@anyplatform"
+  
+  targets:
+    - ecosystem  # Manages entire ecosystem
+    
+  api:
+    requests:
+      create_package:
+        description: "Create a new AnyPlatform package with uniform structure"
+        method: "function"
+        signature: "createPackage(options: CreatePackageOptions): Promise<void>"
+        input_schema:
+          type: object
+          required: ["name", "type"]
+          properties:
+            name:
+              type: string
+              description: "Package name (e.g., 'client.any.forms')"
+            type:
+              type: string
+              enum: ["orchestrator", "client-component", "server-component", "tooling", "example"]
+            description:
+              type: string
+            github_org:
+              type: string
+              default: "anyplatform"
+        
+      validate_ecosystem:
+        description: "Validate all packages against quality standards"
+        method: "function"
+        signature: "validateEcosystem(options: ValidateOptions): Promise<ValidationReport>"
+        input_schema:
+          type: object
+          properties:
+            fix:
+              type: boolean
+              default: false
+            packages:
+              type: array
+              items:
+                type: string
+        
+      sync_standards:
+        description: "Sync quality standards and templates across all packages"
+        method: "function"
+        signature: "syncStandards(): Promise<void>"
+        
+      setup_ecosystem:
+        description: "Set up entire AnyPlatform ecosystem"
+        method: "script"
+        script: "./scripts/setup-ecosystem.sh"
+  
+  # Ecosystem management capabilities
+  ecosystem:
+    managed_packages:
+      - name: "platform"
+        type: "orchestrator"
+        description: "Main CLI and coordination layer"
+      - name: "client.any.components"
+        type: "client-component"
+        description: "UI component generators"
+      - name: "client.any.data"
+        type: "client-component"
+        description: "Data store generators"
+      - name: "client.any.auth"
+        type: "client-component"
+        description: "Authentication flow generators"
+      - name: "server.any.api"
+        type: "server-component"
+        description: "API generators"
+      - name: "demo"
+        type: "example"
+        description: "Demo application"
+    
+    quality_standards:
+      uniform_structure: true
+      contract_compliance: true
+      test_coverage_minimum: 80
+      storybook_required: true
+      documentation_complete: true
+  
+  capabilities:
+    - "create_packages"
+    - "validate_ecosystem"
+    - "sync_standards"
+    - "manage_quality"
+    - "orchestrate_setup"
+  
+  templates:
+    package_structure:
+      - "README.md.hbs"
+      - "anyplatform.yaml.hbs"
+      - "package/entrypoint.ts.hbs"
+      - "tests/unit/basic.test.ts.hbs"
+      - "storybook/.storybook/main.js.hbs"
+      - "docs/api.md.hbs"
+    
+    contracts:
+      - "client-component.yaml.hbs"
+      - "server-component.yaml.hbs"
+      - "orchestrator.yaml.hbs"
+      - "tooling.yaml.hbs"
+  
+  quality:
+    test_coverage:
+      minimum: 80
+    build_time:
+      maximum: "60s"
+    code_standards:
+      linting: true
+      typescript: true
+      formatting: "prettier"
+
+meta:
+  created: "2024-01-15T10:00:00Z"
+  updated: "2024-01-15T10:00:00Z"
+  maintainers:
+    - "anyplatform-team"
+  documentation: "https://github.com/anyplatform/workspace/blob/main/README.md"
+  support: "https://github.com/anyplatform/workspace/issues"

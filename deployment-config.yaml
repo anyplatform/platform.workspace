@@ -1,0 +1,42 @@
+# Deployment configuration for AnyPlatform workspace
+
+deployments:
+  # Standard files deployed to all repositories
+  standard:
+    - source: all/.mcp.json
+      dest: .mcp.json
+      message: "chore: update MCP configuration"
+    
+    - source: all/.prettierrc
+      dest: .prettierrc
+      message: "chore: update prettier config"
+    
+    - source: all/eslint.config.js
+      dest: eslint.config.js
+      message: "chore: update eslint config"
+  
+  # Package-specific deployments
+  packages:
+    - source: packages/.github/workflows/npm-publish.yml
+      dest: .github/workflows/npm-publish.yml
+      exclude: ["platform.demo", "platform.examples", "platform.workspace"]
+      message: "ci: update npm publish workflow"
+  
+  # Documentation deployments
+  docs:
+    - source: docs/platform.override.md
+      dest: docs/platform.override.md
+      message: "docs: update platform override guide"
+      process_templates: true
+  
+  # Repository-specific deployments
+  specific:
+    - source: config/client/tsconfig.json
+      dest: tsconfig.json
+      repos: ["client", "client.any.components", "client.any.data", "client.any.auth", "client.any.api", "client.any.obs"]
+      message: "chore: update TypeScript config for client packages"
+    
+    - source: config/server/tsconfig.json
+      dest: tsconfig.json
+      repos: ["server", "server.any.api", "server.any.data", "server.any.auth", "server.any.services", "server.any.workflows", "server.any.obs"]
+      message: "chore: update TypeScript config for server packages"
